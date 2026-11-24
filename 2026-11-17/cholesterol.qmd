@@ -1,0 +1,152 @@
+---
+title: ""
+author: "Jo Hardin"
+date: November 17, 2026
+format: 
+  html:
+    embed-resources: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
+
+
+```{r}
+library(tidyverse)
+library(srvyr)
+library(praise)
+```
+
+
+```{r}
+chol <- readr::read_csv(
+  'https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-11-17/cholesterol_mortality.csv'
+)
+```
+
+```{r}
+chol |>
+  distinct(seqn) |>
+  dim()
+```
+
+
+```{r}
+chol <- chol |>
+  mutate(
+    tot_chol_grps = cut(
+      total_chol,
+      breaks = c(-Inf, seq(80, 400, by = 20), Inf)
+    ),
+    hdl_chol_grps = cut(hdl, breaks = c(seq(0, 240, by = 10), Inf)),
+    ldl_chol_grps = cut(ldl, breaks = c(seq(0, 400, by = 20), Inf))
+  ) |>
+  group_by(tot_chol_grps, race) |>
+  mutate(prob_death_tot = mean(died), n_total = n()) |>
+  group_by(hdl_chol_grps, race) |>
+  mutate(prob_death_hdl = mean(died), n_hdl = n()) |>
+  group_by(ldl_chol_grps, race) |>
+  mutate(prob_death_ldl = mean(died), n_ldl = n()) |>
+  ungroup()
+```
+
+
+```{r}
+chol |>
+  ggplot(aes(x = total_chol, y = prob_death_tot, color = race)) +
+  geom_point() +
+  labs(x = "total cholesterol", y = "", subtitle = "probability of death") +
+  theme_minimal() +
+  facet_wrap(~race)
+```
+
+```{r}
+chol |>
+    ggplot(aes(x = hdl, y = prob_death_hdl, color = race)) +
+    labs(x = "hdl cholesterol", y = "", subtitle = "probability of death") +
+    geom_point() +
+    theme_minimal() +
+    facet_wrap(~race)
+```
+
+```{r}
+chol |>
+    ggplot(aes(x = ldl, y = prob_death_ldl, color = race)) +
+    labs(x = "ldl cholesterol", y = "", subtitle = "probability of death") +
+    geom_point() +
+    theme_minimal() +
+    facet_wrap(~race)
+```
+
+
+
+```{r}
+praise()
+```
+
+
+
+
+
+```{r}
+library(tidyverse)
+library(srvyr)
+library(scales)
+
+
+chol <- cholesterol_mortality |>
+  mutate(
+    wt = survey_weight / n_distinct(cycle),
+    tot_chol_grps = cut(
+      total_chol,
+      breaks = c(-Inf, seq(80, 400, by = 20), Inf)
+    ),
+    hdl_chol_grps = cut(hdl, breaks = c(seq(0, 240, by = 20), Inf)), # makes the bins open ended
+    hdl_chol_center = as.numeric(str_extract(hdl_chol_grps, "\\d+"))
+  )
+```
+
+```{r}
+des <- chol |>
+  as_survey_design(ids = psu, strata = strata, weights = wt, nest = TRUE) # weights
+
+
+death_race <- des |>
+  filter(!is.na(tot_chol_grps), !is.na(race)) |>
+  group_by(race, tot_chol_grps) |>
+  summarise(
+    prob_death = survey_mean(died, na.rm = TRUE), # uses the mean of the survey
+    n = unweighted(n())
+  ) |>
+  filter(n >= 30) |>
+  mutate(
+    lower = prob_death - 1.96 * prob_death_se,
+    upper = prob_death + 1.96 * prob_death_se
+  )
+
+```
+
+```{r}
+death_race |>
+  ggplot(aes(x = tot_chol_grps, y = prob_death, group = race)) + # we group by race
+  geom_line(color = "grey70", linewidth = 0.7) + # general lines
+  geom_pointrange(
+    aes(ymin = lower, ymax = upper, color = prob_death),
+    size = 0.3
+  ) +
+  scale_color_gradientn(
+    colors = c("forestgreen", "gold", "firebrick"), # color by chance of dying
+    labels = label_percent(), # want a percentage
+    name = "Probability\nof death"
+  ) +
+  scale_y_continuous(labels = label_percent()) + # continous
+  facet_wrap(vars(race)) + # dividing by race
+  labs(
+    title = "Weighted probability of death by total cholesterol and race",
+    x = "Total cholesterol (mg/dL)",
+    y = "Probability of death"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1))
+```

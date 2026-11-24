@@ -1,0 +1,204 @@
+---
+title: "Thanksgiving Meals"
+author: "Jo Hardin"
+date: November 24, 2026
+format: 
+  html:
+    embed-resources: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
+
+# FiveThirtyEight Thanksgiving Dinner
+
+Data originally from [fivethirtyeight](https://github.com/fivethirtyeight/data/tree/master/thanksgiving-2015).
+
+Posted to [TidyTuesday 2018-11-20](https://github.com/rfordatascience/tidytuesday/tree/main/data/2018/2018-11-20)
+
+# Thanksgiving 2015
+
+This directory contains the data behind the story [Here's What Your Part of America Eats On Thanksgiving](http://fivethirtyeight.com/features/heres-what-your-part-of-america-eats-on-thanksgiving).
+
+Using a SurveyMonkey poll, they asked 1,058 respondents on Nov. 17, 2015 the following questions about their Thanksgiving:
+
+* Do you celebrate Thanksgiving?
+* What is typically the main dish at your Thanksgiving dinner?	
+	+ Other (please specify)
+* How is the main dish typically cooked?
+	+ Other (please specify)
+* What kind of stuffing/dressing do you typically have?	
+	+ Other (please specify)
+* What type of cranberry sauce do you typically have? 
+	+ Other (please specify)
+* Do you typically have gravy?
+* Which of these side dishes are typically served at your Thanksgiving dinner? Please select all that apply.
+	+ Brussel sprouts
+	+ Carrots
+	+ Cauliflower
+	+ Corn
+	+ Cornbread
+	+ Fruit salad
+	+ Green beans/green bean casserole
+	+ Macaroni and cheese
+	+ Mashed potatoes
+	+ Rolls/biscuits
+	+ Vegetable salad
+	+ Yams/sweet potato casserole
+	+ Other (please specify)
+* Which type of pie is typically served at your Thanksgiving dinner? Please select all that apply. 
+	+ Apple
+	+ Buttermilk
+	+ Cherry
+	+ Chocolate
+	+ Coconut cream
+	+ Key lime
+	+ Peach
+	+ Pecan
+	+ Pumpkin
+	+ Sweet Potato
+	+ None 
+	+ Other (please specify)
+* Which of these desserts do you typically have at Thanksgiving dinner? Please select all that apply.
+	+ Apple cobbler
+	+ Blondies
+	+ Brownies
+	+ Carrot cake
+	+ Cheesecake
+	+ Cookies
+	+ Fudge
+	+ Ice cream
+	+ Peach cobbler
+	+ None
+	+ Other (please specify)
+* Do you typically pray before or after the Thanksgiving meal?
+* How far will you travel for Thanksgiving?
+* Will you watch any of the following programs on Thanksgiving? Please select all that apply.  
+	+ Macy's Parade
+* What's the age cutoff at your "kids' table" at Thanksgiving?
+* Have you ever tried to meet up with hometown friends on Thanksgiving night?
+* Have you ever attended a "Friendsgiving?"
+* Will you shop any Black Friday sales on Thanksgiving Day?
+* Do you work in retail?
+* Will you employer make you work on Black Friday?
+* How would you describe where you live? 
+* Age
+* What is your gender?
+* How much total combined money did all members of your HOUSEHOLD earn last year?
+* US Region
+
+## The data
+
+
+```{r}
+library(tidyverse)
+library(praise)
+```
+
+
+```{r}
+thanks <- readr::read_csv(
+  "https://raw.githubusercontent.com/rfordatascience/tidytuesday/refs/heads/main/data/2018/2018-11-20/thanksgiving_meals.csv"
+)
+```
+
+
+```{r}
+side_emoji <- c(
+  "🥬",
+  "🥕",
+  "🌸",
+  "🌽",
+  "🍞",
+  "🍓",
+  "🫛",
+  "🧀",
+  "🥔",
+  "🥖",
+  "🎃",
+  "🥗",
+  "🍠"
+)
+x <- rep(0, 13)
+y <- rep(0, 13)
+
+plate <- data.frame(x = 0, y = -.1, shape = "🍽️")
+
+n <- 13
+cx <- 0
+cy <- 0
+radius <- 0.15
+
+set.seed(47)
+df <- tibble(
+  angle = runif(n, 0, 2 * pi),
+  dist = radius * sqrt(runif(n, 0, 1)),
+  x = cx + dist * cos(angle),
+  y = cy + dist * sin(angle)
+)
+```
+
+```{r}
+#| fig.cap: "We track the regularity of the following 13 Thanksgiving sides: Brussels sprouts, carrots, cauliflower, corn, cornbread, fruit salad, green beans, macaroni and cheese, mashed potatoes, rolls, squash, vegetable salad, and yams. The size of each icon is proportional to how often it is served at the Thanksgiving table."
+#| fig.alt: "A plate with icons representing each of 13 Thanksgiving sides: Brussels sprouts, carrots, cauliflower, corn, cornbread, fruit salad, green beans, macaroni and cheese, mashed potatoes, rolls, squash, vegetable salad, and yams. The size of the icon indicates its popularity with yams, mashed potatoes, and rolls being the most common. Squash, cauliflower, and macarroni and cheese are less commonly served at Thanksgiving."
+
+thanks |>
+    filter(us_region == "Pacific") |>
+    summarize(n_ind = n(), across(side1:side13, \(x) sum(!is.na(x)))) |>
+    pivot_longer(cols = side1:side13, names_to = "side", values_to = "count") |>
+    cbind(side_emoji) |>
+    cbind(df) |>
+    ggplot() +
+    geom_text(
+        data = plate,
+        mapping = aes(x = x, y = y, label = shape),
+        size = 55
+    ) +
+    geom_text(aes(x = x, y = y, label = side_emoji, size = count)) +
+    ylim(c(-0.75, 0.75)) +
+    xlim(c(-0.75, 0.75)) +
+    theme_void() +
+    theme(legend.position = "none")
+```
+
+
+
+
+```{r}
+#| echo: false
+#| include: false
+
+p <- thanks |>
+  filter(us_region == "Pacific") |>
+  summarize(n_ind = n(), across(side1:side13, \(x) sum(!is.na(x)))) |>
+  pivot_longer(cols = side1:side13, names_to = "side", values_to = "count") |>
+  cbind(side_emoji) |>
+  cbind(df) |>
+  ggplot() +
+  geom_text(
+    data = plate,
+    mapping = aes(x = x, y = y, label = shape),
+    size = 55
+  ) +
+  geom_text(aes(x = x, y = y, label = side_emoji, size = count)) +
+  ylim(c(-0.75, 0.75)) +
+  xlim(c(-0.75, 0.75)) +
+  theme_void() +
+  theme(legend.position = "none")
+
+
+png(filename = "thanks.png", width = 650, height = 450)
+
+p
+
+dev.off()
+```
+
+
+
+
+
+```{r}
+praise()
+```

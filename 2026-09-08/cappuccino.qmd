@@ -1,0 +1,228 @@
+---
+title: "Cappuccino Index"
+author: "Jo Hardin"
+date: September 8, 2026
+format: 
+  html:
+    embed-resources: true
+    code-fold: true
+execute:
+  warning: false
+  message: false
+---
+
+# The Cappuccino Index
+
+James Hoffmann is a YouTuber who explores coffee from many different angles. In a recent [video](https://www.youtube.com/watch?v=WtlE3BW9Nqs) he explored how long a barista would need to work to pay for a small cappuccino. 
+
+> Coffee, as a part of our economy, as an industry, is full of these awkward questions that I do think are worth asking.
+
+In the video, James presents the cappuccino index, which answers this at a country level. There are many interesting findings. You may want to watch the whole video as context and entertainment. There are some important caveats, such as tips being excluded.
+
+Thank you to [Filip Reierson](https://github.com/freierson) for curating this week's dataset.
+
+Thank you to Cited Feats for curating this week's dataset.
+
+
+
+```{r}
+library(tidyverse)
+library(praise)
+library(plotly)
+```
+
+
+## The data
+
+
+```{r}
+cafe <- readr::read_csv(
+    'https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-09-08/cafe.csv'
+) |>
+    mutate(
+        place = if_else(urban, "urban", if_else(suburban, "suburban", "rural"))
+    )
+
+cappuccino_index <- readr::read_csv(
+    'https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/data/2026/2026-09-08/cappuccino_index.csv'
+)
+
+# With either option, replace the non-breaking spaces in `country`
+
+cafe$country <- gsub("\u00a0", " ", cafe$country)
+cappuccino_index$country <- gsub("\u00a0", " ", cappuccino_index$country)
+```
+
+
+
+
+```{r}
+country_cap <- cafe |>
+    group_by(country) |>
+    summarize(
+        mean_wage = mean(hourly_wage_gbp, na.rm = TRUE),
+        mean_cap = mean(price_gbp, na.rm = TRUE)
+    )
+```
+
+
+```{r}
+#| fig.cap: "A comparison of the hourly wage versus the cost of a cappuccino.  All prices converted to British pounds. Hover to country and the amount of time the barista will need to work in order to have enough money to buy a cappuccino. The dashed lines represent half an hour, 1 hours, and 2 hours of work in order to make enough money to buy a cappuccino."
+#| fig.alt: "Scatter plot with barista mean hourly wage on the x-axis and cost of a cappuccino on the y-axis.  The dots represent the average across coffee shops in different countries. The plot is partitioned into those countries where the barista works less than 30 minutes, where they work 30 to 60 minutes, where they work 60-120 minutes, and where they work more than 120 minutes to earn enough money to buy a cappuccino."
+
+p <- cafe |>
+    group_by(country) |>
+    summarize(
+        mean_wage = mean(hourly_wage_gbp, na.rm = TRUE),
+        mean_cap = mean(price_gbp, na.rm = TRUE)
+    ) |>
+    mutate(
+        time_grp = case_when(
+            mean_cap / mean_wage * 60 < 30 ~ "short",
+            mean_cap / mean_wage * 60 < 60 ~ "med",
+            mean_cap / mean_wage * 60 < 120 ~ "long",
+            mean_cap / mean_wage * 60 > 120 ~ "xl"
+        )
+    ) |>
+    ggplot(aes(
+        x = mean_wage,
+        y = mean_cap,
+        text = paste(
+            "Country:",
+            country,
+            "<br>Time per cup:",
+            round(mean_cap / mean_wage * 60, 0),
+            "min"
+        )
+    )) +
+    geom_point(aes(color = time_grp)) +
+    theme_minimal() +
+    geom_abline(intercept = 0, slope = 1, lty = 2, color = "#D95F02FF") +
+    geom_abline(intercept = 0, slope = 2, lty = 2, color = "#1B9E77FF") +
+    geom_abline(intercept = 0, slope = 0.5, lty = 2, color = "#7570B3FF") +
+    annotate(
+        geom = "text",
+        label = "30 min",
+        x = 10,
+        y = 5,
+        color = "#7570B3FF"
+    ) +
+    annotate(
+        geom = "text",
+        label = "60 min",
+        x = 5.5,
+        y = 5.3,
+        color = "#D95F02FF"
+    ) +
+    annotate(
+        geom = "text",
+        label = "120 min",
+        x = 3,
+        y = 5.7,
+        color = "#1B9E77FF"
+    ) +
+    ylim(c(0, 6)) +
+    labs(
+        x = "barista mean hourly wage in £",
+        y = "",
+        title = "cost of a cappuccino in £"
+    ) +
+    theme(legend.position = "none") +
+    scale_color_brewer(palette = "Dark2")
+
+ggplotly(p, tooltip = "text")
+```
+
+
+
+
+```{r}
+#| echo: false
+#| include: false
+
+p <- cafe |>
+  group_by(country) |>
+  summarize(
+    mean_wage = mean(hourly_wage_gbp, na.rm = TRUE),
+    mean_cap = mean(price_gbp, na.rm = TRUE)
+  ) |>
+  mutate(
+    time_grp = case_when(
+      mean_cap / mean_wage * 60 < 30 ~ "short",
+      mean_cap / mean_wage * 60 < 60 ~ "med",
+      mean_cap / mean_wage * 60 < 120 ~ "long",
+      mean_cap / mean_wage * 60 > 120 ~ "xl"
+    )
+  ) |>
+  ggplot(aes(
+    x = mean_wage,
+    y = mean_cap,
+    text = paste(
+      "Country:",
+      country,
+      "<br>Time per cup:",
+      round(mean_cap / mean_wage * 60, 0),
+      "min"
+    )
+  )) +
+  geom_point(aes(color = time_grp)) +
+  theme_minimal() +
+  geom_abline(intercept = 0, slope = 1, lty = 2, color = "#D95F02FF") +
+  geom_abline(intercept = 0, slope = 2, lty = 2, color = "#1B9E77FF") +
+  geom_abline(intercept = 0, slope = 0.5, lty = 2, color = "#7570B3FF") +
+  annotate(
+    geom = "text",
+    label = "30 min",
+    x = 10,
+    y = 5,
+    color = "#7570B3FF"
+  ) +
+  annotate(
+    geom = "text",
+    label = "60 min",
+    x = 5.5,
+    y = 5.3,
+    color = "#D95F02FF"
+  ) +
+  annotate(
+    geom = "text",
+    label = "120 min",
+    x = 3,
+    y = 5.7,
+    color = "#1B9E77FF"
+  ) +
+  ylim(c(0, 6)) +
+  labs(
+    x = "barista mean hourly wage in £",
+    y = "",
+    title = "cost of a cappuccino in £"
+  ) +
+  theme(legend.position = "none") +
+  scale_color_brewer(palette = "Dark2")
+
+
+png(filename = "cappuccino.png", width = 650, height = 450)
+
+p
+
+dev.off()
+```
+
+
+
+
+
+```{r}
+praise()
+```
+
+
+## Other plots
+
+```{r}
+cafe |>
+    filter(country %in% c("UK", "USA")) |>
+    ggplot(aes(x = price_gbp, y = hourly_wage_gbp, color = country)) +
+    geom_point() +
+    theme_minimal()
+```
